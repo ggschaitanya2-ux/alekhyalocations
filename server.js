@@ -157,7 +157,7 @@ app.post('/api/login', wrap(async (req, res) => {
   const u = r.rows[0];
   if (!u || !u.active || !u.pw || !(await bcrypt.compare(password, u.pw))) throw new HttpError(401, 'Wrong username or password');
   const payload = { id: u.id, username: u.username, full_name: u.full_name, role: u.role };
-  res.json({ token: jwt.sign(payload, cfg.jwtSecret, { expiresIn: '12h' }), user: { ...payload, can_edit: canEdit(payload), is_admin: isAdmin(payload) } });
+  res.json({ token: jwt.sign(payload, cfg.jwtSecret, { expiresIn: '3d' }), user: { ...payload, can_edit: canEdit(payload), is_admin: isAdmin(payload) } });
 }));
 
 app.get('/api/me', need('read'), (req, res) => res.json({ ...req.user, can_edit: canEdit(req.user), is_admin: isAdmin(req.user) }));
