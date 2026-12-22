@@ -5,7 +5,7 @@
 /* Alekhya Hub hand-off: accept #hub_token=… and show a ⌂ Hub button */
 (function () {
   var KEY = 'alk_loc_token';                                   // ← this app's token key (table above)
-  var HUB = 'https://hub.150-241-247-25.sslip.io/';
+  var HUB = 'https://grand.lahlpm.in/';
   try {
     var m = location.hash.match(/[#&]hub_token=([^&]+)/);
     if (m) {
@@ -234,7 +234,7 @@ function toast(msg, err){ const t=document.createElement('div'); t.className='to
 
 async function api(path, opts={}){
   const r = await fetch(path, { method: opts.method||'GET', headers: { 'Content-Type':'application/json', ...(S.token?{Authorization:'Bearer '+S.token}:{}) }, body: opts.body!==undefined ? JSON.stringify(opts.body) : undefined });
-  if (r.status === 401 && path !== '/api/login') { logout(); throw new Error('Session expired — sign in again'); }
+  if (r.status === 401 && path !== 'api/login') { logout(); throw new Error('Session expired — sign in again'); }
   const ct = r.headers.get('content-type')||'';
   const data = ct.includes('json') ? await r.json() : await r.text();
   if (!r.ok) throw new Error(data.error || 'Request failed');
@@ -246,7 +246,7 @@ const run = fn => async (...a) => { try { return await fn(...a); } catch(e){ toa
 async function doLogin(e){
   e.preventDefault(); $('lerr').textContent='';
   try {
-    const r = await api('/api/login', { method:'POST', body:{ username:$('lu').value, password:$('lp').value } });
+    const r = await api('api/login', { method:'POST', body:{ username:$('lu').value, password:$('lp').value } });
     S.token = r.token; store.set('alk_loc_token', r.token); await boot();
   } catch(err){ $('lerr').textContent = err.message; }
 }
@@ -254,7 +254,7 @@ function logout(){ S.token=null; store.set('alk_loc_token', null); $('app').clas
 async function boot(){
   S.token = S.token || store.get('alk_loc_token');
   if (!S.token) return logout();
-  try { S.user = await api('/api/me'); } catch { return logout(); }
+  try { S.user = await api('api/me'); } catch { return logout(); }
   $('login').classList.add('hide'); $('app').classList.remove('hide');
   $('roleChip').textContent = (S.user.full_name||S.user.username) + ' · ' + S.user.role + (S.user.can_edit?'':' (view only)');
   document.querySelectorAll('.editOnly').forEach(el=>el.classList.toggle('hide', !S.user.can_edit));
@@ -270,7 +270,7 @@ async function boot(){
 const typeOf = c => S.types.find(t=>t.code===c) || { label:c, color:'#64748b' };
 async function load(){
   const off = $('showOff').checked ? '&include_inactive=1' : '';
-  const [types, flat] = await Promise.all([api('/api/types'), api('/api/locations?x=1'+off)]);
+  const [types, flat] = await Promise.all([api('api/types'), api('api/locations?x=1'+off)]);
   S.types = types; S.flat = flat; S.byId = new Map(flat.map(n=>[n.id, {...n, kids:[]}]));
   for (const n of S.byId.values()) { const p = S.byId.get(n.parent_id); if (p) p.kids.push(n); }
   renderTree(); renderChart();
@@ -366,7 +366,7 @@ const fmtUsed = used => used.map(u => `${u.table.replace(/_/g,' ')} (${u.count})
 async function checkUsage(id){
   if (!S.user.is_admin || !$('delBtn')) return;
   try {
-    const u = await api(`/api/locations/${id}/usage`);
+    const u = await api(`api/locations/${id}/usage`);
     if (S.sel !== id || !$('delBtn')) return;
     const b = $('delBtn');
     if (u.can_delete) { b.disabled = false; b.textContent = u.inside ? `Delete (with ${u.inside} empty inside)` : 'Delete'; $('usageNote').textContent = ''; }
@@ -378,23 +378,23 @@ function metaRow(k,v,ed){ return `<div class="meta-row"><input class="mk" value=
 const saveNode = run(async id => {
   const meta = {};
   document.querySelectorAll('#metaBox .meta-row').forEach(r=>{ const k=r.querySelector('.mk').value.trim(); if(k) meta[k]=r.querySelector('.mv').value.trim(); });
-  await api('/api/locations/'+id, { method:'PATCH', body:{ name:$('f_name').value, code:$('f_code').value, type:$('f_type').value, sort_order:$('f_sort').value, meta } });
+  await api('api/locations/'+id, { method:'PATCH', body:{ name:$('f_name').value, code:$('f_code').value, type:$('f_type').value, sort_order:$('f_sort').value, meta } });
   toast('Saved'); await load();
 });
 const moveSib = run(async (pid, i, d) => {
   const ids = S.byId.get(pid).kids.map(k=>k.id); [ids[i], ids[i+d]] = [ids[i+d], ids[i]];
-  await api('/api/locations/reorder', { method:'POST', body:{ ids } }); await load();
+  await api('api/locations/reorder', { method:'POST', body:{ ids } }); await load();
 });
 const setActive = run(async (id, on, confirmed) => {
   const n = S.byId.get(id);
   if (!on && !confirmed && !await ask(`Deactivate "${n.name}"${n.kids.length?' and everything inside it':''}? It will disappear from Daybook, QC and other apps' pickers.`)) return;
-  await api('/api/locations/'+id, { method:'PATCH', body:{ active:on } });
+  await api('api/locations/'+id, { method:'PATCH', body:{ active:on } });
   if (!on && !$('showOff').checked) S.sel = n.parent_id;
   toast(on?'Reactivated':'Deactivated'); await load();
 });
 const delNode = run(async id => {
   const n = S.byId.get(id);
-  const u = await api(`/api/locations/${id}/usage`);
+  const u = await api(`api/locations/${id}/usage`);
   if (!u.can_delete) {
     if (await ask(`"${n.name}" can't be deleted because data is linked to it or to something inside it: ${fmtUsed(u.used)}. You can deactivate it instead — it will be hidden from new entries and old records stay intact.`, 'Deactivate instead', "Can't delete"))
       await setActive(id, false, true);
@@ -405,7 +405,7 @@ const delNode = run(async id => {
     ? `Permanently delete "${n.name}" and the ${inside} empty location${inside>1?'s':''} inside it? No app data is linked to any of them. This cannot be undone.`
     : `Permanently delete "${n.name}"? No app data is linked to it. This cannot be undone.`;
   if (!await ask(msg, 'Delete', 'Delete location')) return;
-  const r = await api('/api/locations/'+id+(inside?'?with_children=1':''), { method:'DELETE' });
+  const r = await api('api/locations/'+id+(inside?'?with_children=1':''), { method:'DELETE' });
   if (S.sel === id || S.byId.get(S.sel)?.path_ids.includes(id)) S.sel = n.parent_id;
   toast(`Deleted ${r.deleted} location${r.deleted>1?'s':''}`); await load();
 });
@@ -437,7 +437,7 @@ function openAdd(parentId){
   setTimeout(()=>$('a_name').focus(), 50);
 }
 const doAdd = run(async parentId => {
-  const n = await api('/api/locations', { method:'POST', body:{ parent_id:parentId, name:$('a_name').value, code:$('a_code').value, type:$('a_type').value } });
+  const n = await api('api/locations', { method:'POST', body:{ parent_id:parentId, name:$('a_name').value, code:$('a_code').value, type:$('a_type').value } });
   dlg.close(); if (parentId) S.open.add(parentId); await load(); pick(n.id); toast('Added');
 });
 
@@ -482,7 +482,7 @@ function addLvl(){ const n=document.querySelectorAll('#b_lvls .lvl').length; if(
 function rmLvl(){ const l=document.querySelectorAll('#b_lvls .lvl'); if(l.length>1){ l[l.length-1].remove(); $('dlgB').oninput(); } }
 async function preview(parentId){
   try {
-    const r = await api('/api/locations/'+(parentId||'root')+'/generate', { method:'POST', body:{ levels:readLvls(), dry_run:true } });
+    const r = await api('api/locations/'+(parentId||'root')+'/generate', { method:'POST', body:{ levels:readLvls(), dry_run:true } });
     let count=0; const lines=[];
     (function w(items,d){ for(const it of items){ count++; if(lines.length<120) lines.push('  '.repeat(d)+it.name+(it.code?'  ['+it.code+']':'')); w(it.children,d+1);} })(r.plan,0);
     $('b_prev').textContent = lines.join('\n') + (count>lines.length?`\n… and ${count-lines.length} more`:'');
@@ -490,7 +490,7 @@ async function preview(parentId){
   } catch(e){ $('b_prev').textContent = '⚠ '+e.message; $('b_go').disabled=true; }
 }
 const doBulk = run(async parentId => {
-  const r = await api('/api/locations/'+(parentId||'root')+'/generate', { method:'POST', body:{ levels:readLvls() } });
+  const r = await api('api/locations/'+(parentId||'root')+'/generate', { method:'POST', body:{ levels:readLvls() } });
   dlg.close(); if (parentId) S.open.add(parentId); saveOpen(); await load();
   toast(`Created ${r.created}${r.existing?`, ${r.existing} already existed`:''}`);
 });
@@ -504,7 +504,7 @@ function openMove(id){
     `<button class="btn" onclick="dlg.close()">Cancel</button><button class="btn pri" onclick="doMove(${id})">Move</button>`);
 }
 const doMove = run(async id => {
-  const to = $('m_to').value; await api(`/api/locations/${id}/move`, { method:'POST', body:{ parent_id: to?+to:null } });
+  const to = $('m_to').value; await api(`api/locations/${id}/move`, { method:'POST', body:{ parent_id: to?+to:null } });
   dlg.close(); if (to) S.open.add(+to); await load(); pick(id); toast('Moved');
 });
 
@@ -517,7 +517,7 @@ function openDup(id){
     `<button class="btn" onclick="dlg.close()">Cancel</button><button class="btn pri" onclick="doDup(${id})">Duplicate</button>`);
 }
 const doDup = run(async id => {
-  const r = await api(`/api/locations/${id}/duplicate`, { method:'POST', body:{ name:$('d_name').value, code:$('d_code').value, find:$('d_find').value, replace:$('d_rep').value } });
+  const r = await api(`api/locations/${id}/duplicate`, { method:'POST', body:{ name:$('d_name').value, code:$('d_code').value, find:$('d_find').value, replace:$('d_rep').value } });
   dlg.close(); await load(); pick(r.id); toast(`Copied ${r.count} locations`);
 });
 
@@ -536,12 +536,12 @@ function openImport(){
 }
 const doExport = run(async () => {
   const s = $('x_site').value;
-  const r = await fetch('/api/export.csv'+(s?'?site_id='+s:''), { headers:{ Authorization:'Bearer '+S.token } });
+  const r = await fetch('api/export.csv'+(s?'?site_id='+s:''), { headers:{ Authorization:'Bearer '+S.token } });
   if (!r.ok) throw new Error('Export failed');
   const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'alekhya-locations.csv'; a.click();
 });
 const doImport = run(async dry => {
-  const r = await api('/api/import', { method:'POST', body:{ csv:$('i_csv').value, dry_run:dry } });
+  const r = await api('api/import', { method:'POST', body:{ csv:$('i_csv').value, dry_run:dry } });
   $('i_log').classList.remove('hide');
   $('i_log').textContent = `${dry?'CHECK ONLY — nothing saved\n':'Imported\n'}${r.created} new, ${r.updated} updated\n\n` + r.log.slice(0,200).join('\n');
   if (!dry) await load();
@@ -562,13 +562,13 @@ const saveType = run(async (code, patch) => {
   let body;
   if (code) { const t = S.types.find(x=>x.code===code); body = { ...t, ...patch }; }
   else { code = $('t_code').value.trim().toLowerCase(); body = { label:$('t_label').value, sort_order:$('t_sort').value, color:$('t_color').value, active:true }; }
-  await api('/api/types/'+encodeURIComponent(code), { method:'PUT', body });
-  S.types = await api('/api/types'); toast('Type saved'); if (!patch) openTypes(); renderTree();
+  await api('api/types/'+encodeURIComponent(code), { method:'PUT', body });
+  S.types = await api('api/types'); toast('Type saved'); if (!patch) openTypes(); renderTree();
 });
 
 // --- audit ---
 const openAudit = run(async id => {
-  const rows = await api('/api/audit?limit=150'+(id?'&location_id='+id:''));
+  const rows = await api('api/audit?limit=150'+(id?'&location_id='+id:''));
   const fmt = d => new Date(d).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
   const what = r => {
     if (r.action==='update' && r.before && r.after) {
@@ -674,7 +674,7 @@ function acKey(e, pid){ if (e.key === 'Enter') { e.preventDefault(); saveAdd(pid
 const saveAdd = run(async pid => {
   const body = { parent_id: pid, type: $('ac_type').value, name: $('ac_name').value, code: $('ac_code').value };
   if (!body.name.trim()) return toast('Type a name first', true);
-  await api('/api/locations', { method:'POST', body });
+  await api('api/locations', { method:'POST', body });
   S.addDraft = null; await load();          // keeps the add box open with the next name suggested
   toast('Added ' + body.name);
 });
@@ -688,7 +688,7 @@ function renameInline(id){
   let done = false;
   const finish = run(async save => {
     if (done) return; done = true;
-    if (save && i.value.trim() && i.value.trim() !== n.name) { await api('/api/locations/'+id, { method:'PATCH', body:{ name: i.value } }); toast('Renamed'); await load(); }
+    if (save && i.value.trim() && i.value.trim() !== n.name) { await api('api/locations/'+id, { method:'PATCH', body:{ name: i.value } }); toast('Renamed'); await load(); }
     else renderChart();
   });
   i.onkeydown = e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
@@ -717,15 +717,15 @@ const dropOn = run(async (dragId, targetId, zone) => {
   const drag = S.byId.get(dragId), tgt = S.byId.get(targetId);
   if (zone === 'in') {
     if (drag.parent_id === targetId) return;
-    await api(`/api/locations/${dragId}/move`, { method:'POST', body:{ parent_id: targetId } });
+    await api(`api/locations/${dragId}/move`, { method:'POST', body:{ parent_id: targetId } });
     S.copen.add(targetId); saveCopen();
     toast(`Moved ${drag.name} into ${tgt.name}`);
   } else {
     const pid = tgt.parent_id;
-    if (drag.parent_id !== pid) await api(`/api/locations/${dragId}/move`, { method:'POST', body:{ parent_id: pid } });
+    if (drag.parent_id !== pid) await api(`api/locations/${dragId}/move`, { method:'POST', body:{ parent_id: pid } });
     const ids = S.byId.get(pid).kids.map(k => k.id).filter(x => x !== dragId);
     ids.splice(ids.indexOf(targetId) + (zone === 'after' ? 1 : 0), 0, dragId);
-    await api('/api/locations/reorder', { method:'POST', body:{ ids } });
+    await api('api/locations/reorder', { method:'POST', body:{ ids } });
     toast(`Placed ${drag.name} ${zone} ${tgt.name}`);
   }
   await load();
